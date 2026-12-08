@@ -18,6 +18,7 @@ import {
   Megaphone,
   Shield,
   Users,
+  Waypoints,
   type LucideIcon,
 } from "lucide-react";
 
@@ -41,6 +42,7 @@ export const NAV_GROUPS: NavGroup[] = [
     { path: "/elearning", label: "E-learning", icon: GraduationCap, gated: true },
     { path: "/recursos", label: "Centro de recursos", icon: BookMarked, gated: true },
     { path: "/cultura-ubuntu/avaliacao", label: "Avaliação de impacto", icon: ClipboardCheck },
+    { path: "/cultura-ubuntu/teoria-da-mudanca", label: "Teoria da Mudança", icon: Waypoints },
   ] },
   { label: "Publicações", items: [
     { path: "/publicacoes/revistas", label: "Revista científica", icon: BookOpen, gated: true },

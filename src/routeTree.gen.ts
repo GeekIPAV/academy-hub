@@ -46,6 +46,7 @@ import { Route as PublicacoesRevistasRouteImport } from './routes/publicacoes.re
 import { Route as AuthenticatedActionsIdRouteImport } from './routes/_authenticated/actions.$id'
 import { Route as AuthenticatedAdminRecursosRouteImport } from './routes/_authenticated/admin.recursos'
 import { Route as AuthenticatedCulturaUbuntuAvaliacaoRouteImport } from './routes/_authenticated/cultura-ubuntu/avaliacao'
+import { Route as AuthenticatedCulturaUbuntuTeoriaDaMudancaRouteImport } from './routes/_authenticated/cultura-ubuntu/teoria-da-mudanca'
 import { Route as AuthenticatedElearningIndexRouteImport } from './routes/_authenticated/elearning.index'
 import { Route as AuthenticatedElearningCursoIdRouteImport } from './routes/_authenticated/elearning.$cursoId'
 import { Route as AuthenticatedRecursosIndexRouteImport } from './routes/_authenticated/recursos.index'
@@ -267,6 +268,12 @@ const AuthenticatedCulturaUbuntuAvaliacaoRoute =
     path: '/avaliacao',
     getParentRoute: () => AuthenticatedCulturaUbuntuRoute,
   } as any)
+const AuthenticatedCulturaUbuntuTeoriaDaMudancaRoute =
+  AuthenticatedCulturaUbuntuTeoriaDaMudancaRouteImport.update({
+    id: '/teoria-da-mudanca',
+    path: '/teoria-da-mudanca',
+    getParentRoute: () => AuthenticatedCulturaUbuntuRoute,
+  } as any)
 const AuthenticatedElearningIndexRoute =
   AuthenticatedElearningIndexRouteImport.update({
     id: '/elearning/',
@@ -474,6 +481,7 @@ export interface FileRoutesByFullPath {
   '/actions/$id': typeof AuthenticatedActionsIdRoute
   '/admin/recursos': typeof AuthenticatedAdminRecursosRoute
   '/cultura-ubuntu/avaliacao': typeof AuthenticatedCulturaUbuntuAvaliacaoRouteWithChildren
+  '/cultura-ubuntu/teoria-da-mudanca': typeof AuthenticatedCulturaUbuntuTeoriaDaMudancaRoute
   '/elearning/$cursoId': typeof AuthenticatedElearningCursoIdRouteWithChildren
   '/recursos/$cluster': typeof AuthenticatedRecursosClusterRouteWithChildren
   '/admin/acoes/$id': typeof AdminAcoesIdRoute
@@ -540,6 +548,7 @@ export interface FileRoutesByTo {
   '/publicacoes/revistas': typeof PublicacoesRevistasRouteWithChildren
   '/actions/$id': typeof AuthenticatedActionsIdRoute
   '/admin/recursos': typeof AuthenticatedAdminRecursosRoute
+  '/cultura-ubuntu/teoria-da-mudanca': typeof AuthenticatedCulturaUbuntuTeoriaDaMudancaRoute
   '/admin/acoes/$id': typeof AdminAcoesIdRoute
   '/admin/elearning/$cursoId': typeof AdminElearningCursoIdRoute
   '/admin/programas/$id': typeof AdminProgramasIdRoute
@@ -607,6 +616,7 @@ export interface FileRoutesById {
   '/_authenticated/actions/$id': typeof AuthenticatedActionsIdRoute
   '/_authenticated/admin/recursos': typeof AuthenticatedAdminRecursosRoute
   '/_authenticated/cultura-ubuntu/avaliacao': typeof AuthenticatedCulturaUbuntuAvaliacaoRouteWithChildren
+  '/_authenticated/cultura-ubuntu/teoria-da-mudanca': typeof AuthenticatedCulturaUbuntuTeoriaDaMudancaRoute
   '/_authenticated/elearning/$cursoId': typeof AuthenticatedElearningCursoIdRouteWithChildren
   '/_authenticated/recursos/$cluster': typeof AuthenticatedRecursosClusterRouteWithChildren
   '/admin/acoes/$id': typeof AdminAcoesIdRoute
@@ -677,6 +687,7 @@ export interface FileRouteTypes {
     | '/actions/$id'
     | '/admin/recursos'
     | '/cultura-ubuntu/avaliacao'
+    | '/cultura-ubuntu/teoria-da-mudanca'
     | '/elearning/$cursoId'
     | '/recursos/$cluster'
     | '/admin/acoes/$id'
@@ -743,6 +754,7 @@ export interface FileRouteTypes {
     | '/publicacoes/revistas'
     | '/actions/$id'
     | '/admin/recursos'
+    | '/cultura-ubuntu/teoria-da-mudanca'
     | '/admin/acoes/$id'
     | '/admin/elearning/$cursoId'
     | '/admin/programas/$id'
@@ -809,6 +821,7 @@ export interface FileRouteTypes {
     | '/_authenticated/actions/$id'
     | '/_authenticated/admin/recursos'
     | '/_authenticated/cultura-ubuntu/avaliacao'
+    | '/_authenticated/cultura-ubuntu/teoria-da-mudanca'
     | '/_authenticated/elearning/$cursoId'
     | '/_authenticated/recursos/$cluster'
     | '/admin/acoes/$id'
@@ -1150,6 +1163,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedCulturaUbuntuAvaliacaoRouteImport
       parentRoute: typeof AuthenticatedCulturaUbuntuRoute
     }
+    '/_authenticated/cultura-ubuntu/teoria-da-mudanca': {
+      id: '/_authenticated/cultura-ubuntu/teoria-da-mudanca'
+      path: '/teoria-da-mudanca'
+      fullPath: '/cultura-ubuntu/teoria-da-mudanca'
+      preLoaderRoute: typeof AuthenticatedCulturaUbuntuTeoriaDaMudancaRouteImport
+      parentRoute: typeof AuthenticatedCulturaUbuntuRoute
+    }
     '/_authenticated/elearning/': {
       id: '/_authenticated/elearning/'
       path: '/elearning'
@@ -1404,12 +1424,15 @@ const AuthenticatedCulturaUbuntuAvaliacaoRouteWithChildren =
 
 interface AuthenticatedCulturaUbuntuRouteChildren {
   AuthenticatedCulturaUbuntuAvaliacaoRoute: typeof AuthenticatedCulturaUbuntuAvaliacaoRouteWithChildren
+  AuthenticatedCulturaUbuntuTeoriaDaMudancaRoute: typeof AuthenticatedCulturaUbuntuTeoriaDaMudancaRoute
 }
 
 const AuthenticatedCulturaUbuntuRouteChildren: AuthenticatedCulturaUbuntuRouteChildren =
   {
     AuthenticatedCulturaUbuntuAvaliacaoRoute:
       AuthenticatedCulturaUbuntuAvaliacaoRouteWithChildren,
+    AuthenticatedCulturaUbuntuTeoriaDaMudancaRoute:
+      AuthenticatedCulturaUbuntuTeoriaDaMudancaRoute,
   }
 
 const AuthenticatedCulturaUbuntuRouteWithChildren =
