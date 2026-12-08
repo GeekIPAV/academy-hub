@@ -53,7 +53,7 @@ export function ItemTdm({
 }) {
   const style: CSSProperties =
     estado === "ativo"
-      ? { background: cor(nivel), color: `hsl(${COR_NIVEL[nivel].fg})` }
+      ? { background: `hsl(${COR_NIVEL[nivel].hsl})`, color: `hsl(${COR_NIVEL[nivel].fg})` }
       : estado === "ligado"
         ? { background: cor(nivel, 0.14) }
         : {};

@@ -135,3 +135,9 @@
 - [ ] Aplicar a migração 0012 e carregar os modelos da Semana Ubuntu
 ## Jornada do utilizador
 - [x] Página própria em Gestão (/admin/jornada) só para Admin e Equipa IPAV, com todos os utilizadores para simular a fase
+
+## Ajustes visuais — Teoria da Mudança
+- [x] Aplicar Poppins, PageHeader e Button sem alterar as interações.
+- [x] Atualizar as cores dos níveis e garantir contraste das linhas, mantendo os fundos claros.
+- [x] Executar os 12 testes e verificar a compilação (build OK).
+- [x] Verificar a página autenticada, as fontes sem serifas e as linhas dos outputs no computador e no telemóvel.

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { ArrowDown, Waypoints, X } from "lucide-react";
+import { ArrowDown, X } from "lucide-react";
+import { PageHeader } from "@/components/shell/PageHeader";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { DIMENSOES_IMPACTOS, DIMENSOES_OUTCOMES, TDM, type Nivel, type TdM } from "@/data/teoria-da-mudanca";
 import {
@@ -236,40 +238,37 @@ export function TeoriaDaMudancaPage() {
   ];
 
   return (
-    <div ref={raizRef} className="relative mx-auto min-w-0 max-w-[1520px] px-4 py-8 sm:px-6">
+    <div ref={raizRef} className="tdm-page relative mx-auto min-w-0 max-w-[1520px] px-4 py-8 sm:px-6">
       {/* Cabeçalho */}
-      <div className="flex flex-wrap items-end justify-between gap-6">
-        <div className="max-w-2xl">
-          <div className="mb-2 flex items-center gap-3">
-            <Waypoints className="h-6 w-6 text-primary" />
-            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Escolas Ubuntu</span>
-          </div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            {tx("Teoria da Mudança", "Theory of Change")}
-          </h1>
-        </div>
-        <div role="group" aria-label={tx("Público", "Audience")} className="flex gap-1 rounded-lg bg-secondary p-1">
+      <PageHeader
+        eyebrow="Cultura Ubuntu"
+        title="Teoria da Mudança"
+        description="Como os recursos e as atividades das Escolas Ubuntu se ligam às mudanças nas pessoas. Passa o rato ou toca num elemento para seguir a cadeia."
+        actions={
+        <div role="group" aria-label={tx("Público", "Audience")} className="flex gap-1 rounded-lg bg-muted p-1">
           {(
             [
               ["educadores", "Educadores/as"],
               ["estudantes", tx("Estudantes", "Students")],
             ] as [Publico, string][]
           ).map(([p, label]) => (
-            <button
+            <Button
               key={p}
               type="button"
+              variant="ghost"
               aria-pressed={publico === p}
               onClick={() => mudarPublico(p)}
               className={cn(
                 "min-h-10 rounded-md px-4 text-sm font-medium transition-colors duration-200",
-                publico === p ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                publico === p ? "bg-card text-secondary shadow-sm hover:bg-card hover:text-secondary" : "text-muted-foreground hover:text-secondary",
               )}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
-      </div>
+        }
+      />
 
       {/* Barra de leitura */}
       <section aria-live="polite" className="mt-8 flex min-h-[150px] flex-col justify-center border-y border-border py-6">
@@ -280,7 +279,7 @@ export function TeoriaDaMudancaPage() {
                 {NIVEL_INFO[PREFIXO_NIVEL[sel.charAt(0) as Prefixo]].label}
                 {dimensaoDe(publico, sel) && ` · ${dimensaoDe(publico, sel)}`}
               </span>
-              <p className="mt-1.5 whitespace-pre-line font-display text-xl leading-snug text-foreground sm:text-2xl">
+              <p className="mt-1.5 whitespace-pre-line text-lg font-medium leading-snug text-secondary sm:text-xl">
                 <TextoTdm texto={textoDe(publico, sel, true)} />
               </p>
             </div>
@@ -292,9 +291,9 @@ export function TeoriaDaMudancaPage() {
                     {r.texto}
                   </span>
                 ))}
-              <button type="button" onClick={limpar} className="link-underline text-sm font-medium text-primary">
+              <Button type="button" variant="link" onClick={limpar}>
                 {tx("Limpar", "Clear")}
-              </button>
+              </Button>
             </div>
           </div>
         ) : guia ? (
@@ -303,39 +302,40 @@ export function TeoriaDaMudancaPage() {
               <span className="text-label">
                 {ORDEM_NIVEIS.indexOf(guia) + 1} {tx("de", "of")} 6 · {NIVEL_INFO[guia].label}
               </span>
-              <p className="mt-1.5 font-display text-2xl leading-snug text-foreground">{NIVEL_INFO[guia].conector}</p>
+              <p className="mt-1.5 text-lg font-semibold leading-snug text-secondary sm:text-xl">{NIVEL_INFO[guia].conector}</p>
               <p className="mt-1 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">{NIVEL_INFO[guia].oque}</p>
             </div>
             <div className="flex items-center gap-3">
-              <button
+              <Button
                 type="button"
+                variant="outline"
                 disabled={guia === ORDEM_NIVEIS[0]}
                 onClick={() => setGuia(ORDEM_NIVEIS[ORDEM_NIVEIS.indexOf(guia) - 1])}
-                className="min-h-10 rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-secondary disabled:opacity-40"
               >
                 ← {tx("Anterior", "Previous")}
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="default"
                 disabled={guia === ORDEM_NIVEIS[ORDEM_NIVEIS.length - 1]}
                 onClick={() => setGuia(ORDEM_NIVEIS[ORDEM_NIVEIS.indexOf(guia) + 1])}
-                className="min-h-10 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-40"
               >
                 {tx("Seguinte", "Next")} →
-              </button>
-              <button
+              </Button>
+              <Button
                 type="button"
+                variant="ghost"
+                size="icon"
                 onClick={limpar}
                 aria-label={tx("Fechar leitura guiada", "Close guided reading")}
-                className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
               >
                 <X className="h-4 w-4" />
-              </button>
+              </Button>
             </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-baseline gap-x-12 gap-y-3">
-            <p className="flex-[1_1_480px] font-display text-2xl leading-snug text-foreground">
+            <p className="flex-[1_1_480px] text-lg font-semibold leading-snug text-secondary sm:text-xl">
               {tx("Passa o rato para ler a cadeia. Toca para fixar.", "Hover to read the chain. Click to pin it.")}
             </p>
             <p className="flex-[1_1_420px] text-[15px] leading-relaxed text-muted-foreground">

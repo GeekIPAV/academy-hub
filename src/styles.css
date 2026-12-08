@@ -125,6 +125,12 @@
 }
 .course-catalog :where(h1, h2, h3) { letter-spacing: 0; }
 
+/* Give the imported map a non-recursive font token, including its text spans. */
+.tdm-page {
+  --font-sans: "Poppins", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
+}
+
 @layer base {
   * {
     border-color: var(--color-border);

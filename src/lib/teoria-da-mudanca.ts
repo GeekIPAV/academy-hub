@@ -26,17 +26,17 @@ export const PREFIXO_NIVEL: Record<Prefixo, Nivel> = {
 export const ORDEM_NIVEIS: Nivel[] = ["inputs", "hipoteses", "atividades", "outputs", "outcomes", "impactos"];
 
 /** Cor de cada nível (HSL sem `hsl()`), afinada à paleta da plataforma. */
-export const COR_NIVEL: Record<Nivel, { hsl: string; fg: string }> = {
-  inputs: { hsl: "36 82% 56%", fg: "30 10% 12%" },
-  hipoteses: { hsl: "25 45% 38%", fg: "40 25% 97%" },
-  atividades: { hsl: "22 78% 54%", fg: "30 10% 12%" },
-  outputs: { hsl: "80 25% 48%", fg: "40 25% 97%" },
-  outcomes: { hsl: "220 55% 46%", fg: "40 25% 97%" },
-  impactos: { hsl: "8 60% 50%", fg: "40 25% 97%" },
+export const COR_NIVEL: Record<Nivel, { hsl: string; fg: string; linha?: string }> = {
+  inputs: { hsl: "43 100% 52%", fg: "215 62% 25%", linha: "40 100% 38%" },
+  hipoteses: { hsl: "26 77% 27%", fg: "0 0% 100%" },
+  atividades: { hsl: "25 100% 57%", fg: "215 62% 25%" },
+  outputs: { hsl: "178 40% 74%", fg: "215 62% 25%", linha: "177 44% 40%" },
+  outcomes: { hsl: "200 100% 33%", fg: "0 0% 100%" },
+  impactos: { hsl: "353 69% 49%", fg: "0 0% 100%" },
 };
 
 export const cor = (nivel: Nivel, alpha?: number) =>
-  alpha === undefined ? `hsl(${COR_NIVEL[nivel].hsl})` : `hsl(${COR_NIVEL[nivel].hsl} / ${alpha})`;
+  alpha === undefined ? `hsl(${COR_NIVEL[nivel].linha ?? COR_NIVEL[nivel].hsl})` : `hsl(${COR_NIVEL[nivel].hsl} / ${alpha})`;
 
 export interface Grafo {
   down: Record<string, string[]>;
