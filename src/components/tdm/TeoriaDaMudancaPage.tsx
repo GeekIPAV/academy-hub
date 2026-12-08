@@ -1,16 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from "react";
-import { ArrowDown, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronUp, CircleHelp, FoldVertical, UnfoldVertical } from "lucide-react";
 import { PageHeader } from "@/components/shell/PageHeader";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { DIMENSOES_IMPACTOS, DIMENSOES_OUTCOMES, TDM, type Nivel, type TdM } from "@/data/teoria-da-mudanca";
+import { DIMENSOES_IMPACTOS, DIMENSOES_OUTCOMES, TDM, type DimensaoId, type Nivel, type TdM } from "@/data/teoria-da-mudanca";
 import {
   ORDEM_NIVEIS,
   PREFIXO_NIVEL,
   cadeiaDe,
   chaveDe,
   construirGrafo,
-  cor,
   dimensaoDe,
   labelDimensao,
   nucleo,
@@ -20,91 +17,80 @@ import {
   tituloCurto,
   type Prefixo,
 } from "@/lib/teoria-da-mudanca";
-import { CabecalhoNivel, ItemTdm, Ponto, TextoTdm, type EstadoItem } from "@/components/tdm/TdmPartes";
-import { ICONE_DIMENSAO } from "@/components/tdm/icones";
+import { TextoTdm } from "@/components/tdm/TdmPartes";
+import { GuiaLeitura } from "@/components/tdm/GuiaLeitura";
+import { VISUAL_NIVEL, seta } from "@/components/tdm/visual";
+import { cn } from "@/lib/utils";
 
 type Publico = TdM["id"];
 type Pos = { l: number; r: number; y: number; t: number };
+type Colunas = "atividades" | "outputs" | "outcomes" | "impactos";
 
 const GRAFOS = { educadores: construirGrafo("educadores"), estudantes: construirGrafo("estudantes") };
-const tx = (pt: string, _en?: string) => pt;
+const COLUNAS: { nivel: Colunas; peso: string }[] = [
+  { nivel: "atividades", peso: "0.95fr" },
+  { nivel: "outputs", peso: "0.75fr" },
+  { nivel: "outcomes", peso: "1.3fr" },
+  { nivel: "impactos", peso: "1.25fr" },
+];
+const DIMS: Record<"outcomes" | "impactos", DimensaoId[]> = {
+  outcomes: DIMENSOES_OUTCOMES.map((d) => d.id),
+  impactos: DIMENSOES_IMPACTOS,
+};
+const ABERTO_INICIAL: Record<Nivel, boolean> = {
+  inputs: false,
+  hipoteses: false,
+  atividades: true,
+  outputs: true,
+  outcomes: true,
+  impactos: true,
+};
+
+function Ponto({ nivel, invertido, className }: { nivel: Nivel; invertido?: boolean; className?: string }) {
+  const v = VISUAL_NIVEL[nivel];
+  return (
+    <span
+      aria-hidden="true"
+      className={cn("mt-[6px] h-2 w-2 shrink-0 rounded-full", className)}
+      style={invertido ? { background: v.fg } : nivel === "hipoteses" ? { border: `1.5px dashed ${v.linha}` } : { background: v.bg }}
+    />
+  );
+}
 
 export function TeoriaDaMudancaPage() {
   const [publico, setPublico] = useState<Publico>("educadores");
   const [sel, setSel] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
-  const [guia, setGuia] = useState<Nivel | null>(null);
   const [caixaPorToque, setCaixaPorToque] = useState(false);
+  const [aberto, setAberto] = useState(ABERTO_INICIAL);
+  const [fechado, setFechado] = useState<Record<string, boolean>>({});
+  const [guia, setGuia] = useState(false);
+  const toque = useRef(false);
 
   const tdm = TDM[publico];
   const grafo = GRAFOS[publico];
-
-  const NIVEL_INFO: Record<Nivel, { label: string; pergunta: string; conector: string; oque: string }> = {
-    inputs: {
-      label: "INPUTS",
-      pergunta: tx("Com o que contamos?", "What do we have?"),
-      conector: tx("Se dispomos destes recursos…", "If we have these resources…"),
-      oque: tx(
-        "Os recursos de que o programa precisa para existir: pessoas, parceiros, conhecimento e reputação. Sustentam todas as atividades.",
-        "The resources the programme needs to exist: people, partners, knowledge and reputation. They sustain every activity.",
-      ),
-    },
-    hipoteses: {
-      label: "HIPÓTESES",
-      pergunta: tx("O que tem de se verificar?", "What must hold true?"),
-      conector: tx("…e se estas condições se verificarem…", "…and if these conditions hold…"),
-      oque: tx(
-        "Condições externas que o programa não controla, mas sem as quais os recursos não se transformam em atividades.",
-        "External conditions the programme does not control, but without which resources do not become activities.",
-      ),
-    },
-    atividades: {
-      label: "ATIVIDADES",
-      pergunta: tx("O que fazemos?", "What do we do?"),
-      conector: tx("…então realizamos estas atividades…", "…then we carry out these activities…"),
-      oque: tx("O que o programa faz com os recursos.", "What the programme does with its resources."),
-    },
-    outputs: {
-      label: "OUTPUTS",
-      pergunta: tx("O que se pode contar?", "What can be counted?"),
-      conector: tx("…que geram estes resultados diretos…", "…which produce these direct results…"),
-      oque: tx(
-        "Produtos imediatos e contáveis das atividades. Mostram que a atividade aconteceu, ainda não que algo mudou.",
-        "Immediate, countable products of the activities. They show the activity happened, not yet that anything changed.",
-      ),
-    },
-    outcomes: {
-      label: "OUTCOMES",
-      pergunta: tx("O que muda nas pessoas?", "What changes in people?"),
-      conector: tx("…que levam a estas mudanças nas pessoas…", "…which lead to these changes in people…"),
-      oque: tx(
-        "Mudanças em quem participa, agrupadas por dimensão: do que sabem e sentem ao que fazem.",
-        "Changes in participants, grouped by dimension: from what they know and feel to what they do.",
-      ),
-    },
-    impactos: {
-      label: "IMPACTOS",
-      pergunta: tx("Que diferença fica?", "What difference remains?"),
-      conector: tx("…e que contribuem para estes impactos.", "…and contribute to these impacts."),
-      oque: tx(
-        "Mudanças mais profundas e duradouras, para as quais o programa contribui ao longo do tempo.",
-        "Deeper, lasting changes the programme contributes to over time.",
-      ),
-    },
-  };
-
-  // O rato manda nas linhas; o clique fixa a seleção.
   const ativo = hover ?? sel;
   const cadeia = useMemo(() => (ativo ? cadeiaDe(publico, grafo, ativo) : null), [ativo, publico, grafo]);
   const cadeiaSel = useMemo(() => (sel ? cadeiaDe(publico, grafo, sel) : null), [sel, publico, grafo]);
 
-  const estadoDe = (k: string, nivel: Nivel): EstadoItem => {
-    if (k === sel || k === hover) return "ativo";
-    if (cadeia?.has(k)) return "ligado";
-    if (cadeia || (guia && guia !== nivel)) return "apagado";
-    return "normal";
+  const alternarFase = (n: Nivel) => setAberto((a) => ({ ...a, [n]: !a[n] }));
+  const alternarGrupo = (g: string) => setFechado((f) => ({ ...f, [g]: !f[g] }));
+  const algumAberto =
+    aberto.inputs ||
+    aberto.hipoteses ||
+    DIMS.outcomes.some((d) => !fechado[`outcomes:${d}`]) ||
+    DIMS.impactos.some((d) => !fechado[`impactos:${d}`]);
+  const alternarTudo = () => {
+    if (algumAberto) {
+      const f: Record<string, boolean> = {};
+      (["outcomes", "impactos"] as const).forEach((n) => DIMS[n].forEach((d) => (f[`${n}:${d}`] = true)));
+      setFechado(f);
+      setAberto((a) => ({ ...a, inputs: false, hipoteses: false }));
+    } else {
+      setFechado({});
+      setAberto((a) => ({ ...a, inputs: true, hipoteses: true }));
+    }
   };
-
   const mudarPublico = (p: Publico) => {
     setPublico(p);
     setSel(null);
@@ -113,48 +99,51 @@ export function TeoriaDaMudancaPage() {
   const limpar = () => {
     setSel(null);
     setHover(null);
-    setGuia(null);
-  };
-  const alternarGuia = (n: Nivel) => {
-    setGuia((g) => (g === n ? null : n));
-    setSel(null);
-    setHover(null);
-  };
-  const selecionar = (k: string, porToque: boolean) => {
-    setGuia(null);
-    setCaixaPorToque(porToque);
-    setSel((s) => (s === k ? null : k));
   };
 
+  /* ---------- um elemento ---------- */
   const item = (nivel: Nivel, e: string | { id: string; texto: string }, i: number) => {
     const k = chaveDe(nivel, e, i);
-    const texto =
-      nivel === "inputs" ? tituloCurto(e as string) : typeof e === "string" ? e : nucleo(e.texto, tdm.sujeito);
+    const v = VISUAL_NIVEL[nivel];
+    const texto = nivel === "inputs" ? tituloCurto(e as string) : typeof e === "string" ? e : nucleo(e.texto, tdm.sujeito);
+    const ativoAqui = k === sel || k === hover;
+    const ligado = !ativoAqui && cadeia?.has(k);
+    const apagado = !!cadeia && !ativoAqui && !ligado;
     return (
-      <ItemTdm
+      <button
         key={k}
-        chave={k}
-        nivel={nivel}
-        texto={texto}
-        estado={estadoDe(k, nivel)}
-        selecionado={sel === k}
-        onEnter={() => setHover(k)}
-        onLeave={() => setHover((h) => (h === k ? null : h))}
-        onSelect={(t) => selecionar(k, t)}
-      />
+        type="button"
+        data-k={k}
+        aria-pressed={sel === k}
+        onPointerDown={(ev) => {
+          toque.current = ev.pointerType === "touch";
+        }}
+        onClick={() => {
+          setCaixaPorToque(toque.current);
+          setSel((s) => (s === k ? null : k));
+        }}
+        onMouseEnter={() => setHover(k)}
+        onMouseLeave={() => setHover((h) => (h === k ? null : h))}
+        onFocus={() => setHover(k)}
+        onBlur={() => setHover((h) => (h === k ? null : h))}
+        style={ativoAqui ? { background: v.bg, color: v.fg } : ligado ? { background: v.tint } : undefined}
+        className={cn(
+          "flex w-full items-start gap-2.5 rounded-lg px-2 py-[7px] text-left text-[13px] leading-[1.42] text-foreground transition-[opacity,background-color] duration-150",
+          !ativoAqui && !ligado && "hover:bg-card",
+          apagado && "opacity-30 hover:opacity-60",
+        )}
+      >
+        <Ponto nivel={nivel} invertido={ativoAqui} />
+        <TextoTdm texto={texto} className="min-w-0 flex-1" />
+      </button>
     );
   };
 
-  /* ---------- medição para as linhas e a caixa de leitura ---------- */
+  /* ---------- medição ---------- */
   const raizRef = useRef<HTMLDivElement>(null);
   const mapaRef = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState<{ mapa: Record<string, Pos>; raiz: Record<string, Pos>; w: number }>({
-    mapa: {},
-    raiz: {},
-    w: 0,
-  });
+  const [pos, setPos] = useState<{ mapa: Record<string, Pos>; raiz: Record<string, Pos>; w: number }>({ mapa: {}, raiz: {}, w: 0 });
   const assinatura = useRef("");
-
   const medir = useCallback(() => {
     const raiz = raizRef.current;
     const mapa = mapaRef.current;
@@ -164,8 +153,9 @@ export function TeoriaDaMudancaPage() {
     const pm: Record<string, Pos> = {};
     const pr: Record<string, Pos> = {};
     raiz.querySelectorAll<HTMLElement>("[data-k]").forEach((el) => {
+      const k = el.dataset.k;
+      if (!k) return;
       const q = el.getBoundingClientRect();
-      const k = el.dataset.k!;
       pm[k] = { l: q.left - M.left, r: q.right - M.left, y: q.top - M.top + q.height / 2, t: q.top - M.top };
       pr[k] = { l: q.left - R.left, r: q.right - R.left, y: q.top - R.top + q.height / 2, t: q.top - R.top };
     });
@@ -176,7 +166,6 @@ export function TeoriaDaMudancaPage() {
       setPos(novo);
     }
   }, []);
-
   useLayoutEffect(() => {
     medir();
   });
@@ -187,39 +176,47 @@ export function TeoriaDaMudancaPage() {
     return () => ro.disconnect();
   }, [medir]);
 
-  /* ---------- linhas ---------- */
+  /* ---------- linhas (juntam-se nas fases e grupos recolhidos) ---------- */
   const linhas = useMemo(() => {
+    const ancoraDe = (k: string) => {
+      const nivel = PREFIXO_NIVEL[k.charAt(0) as Prefixo];
+      if (!aberto[nivel]) return `col:${nivel}`;
+      if (nivel === "outcomes" || nivel === "impactos") {
+        const el = tdm[nivel].find((x) => x.id === k.slice(2));
+        if (el && fechado[`${nivel}:${el.dimensao}`]) return `g:${nivel}:${el.dimensao}`;
+      }
+      return k;
+    };
+    const agreg = new Map<string, { A: string; B: string; n: number; on: boolean; de: Nivel }>();
+    grafo.lista.forEach(([a, b, nivel]) => {
+      if (nivel) return;
+      const A = ancoraDe(a);
+      const B = ancoraDe(b);
+      const id = `${A}|${B}`;
+      const g = agreg.get(id) ?? { A, B, n: 0, on: false, de: PREFIXO_NIVEL[a.charAt(0) as Prefixo] };
+      g.n++;
+      if (cadeia?.has(a) && cadeia?.has(b)) g.on = true;
+      agreg.set(id, g);
+    });
     const fundo: ReactElement[] = [];
     const frente: ReactElement[] = [];
-    grafo.lista.forEach(([a, b, nivel]) => {
-      if (nivel) return; // inputs e hipóteses ligam-se a todas as atividades: indicado pela seta
-      const A = pos.mapa[a];
-      const B = pos.mapa[b];
-      if (!A || !B) return;
-      const dx = Math.max(20, (B.l - A.r) * 0.5);
-      const d = `M${A.r} ${A.y} C${A.r + dx} ${A.y} ${B.l - dx} ${B.y} ${B.l} ${B.y}`;
-      const nivelOrigem = PREFIXO_NIVEL[a.charAt(0) as Prefixo];
-      const ligada = cadeia?.has(a) && cadeia?.has(b);
-      if (ligada) {
-        frente.push(<path key={a + b} d={d} fill="none" stroke={cor(nivelOrigem)} strokeWidth={1.8} strokeOpacity={0.9} />);
+    agreg.forEach((g, id) => {
+      const P = pos.mapa[g.A];
+      const Q = pos.mapa[g.B];
+      if (!P || !Q) return;
+      const dx = Math.max(20, (Q.l - P.r) * 0.5);
+      const d = `M${P.r} ${P.y} C${P.r + dx} ${P.y} ${Q.l - dx} ${Q.y} ${Q.l} ${Q.y}`;
+      const grosso = Math.min(g.n, 10);
+      if (g.on) {
+        frente.push(<path key={id} d={d} fill="none" stroke={VISUAL_NIVEL[g.de].linha} strokeWidth={1.6 + grosso * 0.35} strokeOpacity={0.9} strokeLinecap="round" />);
       } else {
-        const realce = guia === nivelOrigem;
-        fundo.push(
-          <path
-            key={a + b}
-            d={d}
-            fill="none"
-            stroke={realce ? cor(nivelOrigem) : "hsl(var(--muted-foreground))"}
-            strokeWidth={1}
-            strokeOpacity={cadeia ? 0.05 : realce ? 0.5 : guia ? 0.06 : 0.16}
-          />,
-        );
+        fundo.push(<path key={id} d={d} fill="none" stroke="#94A3B8" strokeWidth={1 + grosso * 0.22} strokeOpacity={cadeia ? 0.05 : 0.2} strokeLinecap="round" />);
       }
     });
     return [...fundo, ...frente];
-  }, [grafo, pos, cadeia, guia]);
+  }, [grafo, pos, cadeia, aberto, fechado, tdm]);
 
-  /* ---------- caixa de leitura (rato, ou toque) ---------- */
+  /* ---------- caixa «Proposta de leitura» (não para inputs e hipóteses) ---------- */
   const candidato = hover ?? (caixaPorToque ? sel : null);
   const alvoCaixa = candidato && !/^[nh]:/.test(candidato) ? candidato : null;
   const caixa = useMemo(() => {
@@ -231,248 +228,286 @@ export function TeoriaDaMudancaPage() {
     return { blocos: propostaDeLeitura(publico, grafo, alvoCaixa), x, y: Math.max(8, P.t - 10), largura };
   }, [alvoCaixa, pos, publico, grafo]);
 
-  const colunas: { nivel: Nivel }[] = [
-    { nivel: "atividades" },
-    { nivel: "outputs" },
-    { nivel: "outcomes" },
-    { nivel: "impactos" },
-  ];
+  const cols = COLUNAS.map((c) => (aberto[c.nivel] ? `minmax(0, ${c.peso})` : "52px")).join(" ");
 
   return (
-    <div ref={raizRef} className="tdm-page relative mx-auto min-w-0 max-w-[1520px] px-4 py-8 sm:px-6">
+    <div ref={raizRef} className="tdm-page relative mx-auto w-full min-w-0 max-w-[1520px] space-y-6">
       {/* Cabeçalho */}
-      <PageHeader
-        eyebrow="Cultura Ubuntu"
-        title="Teoria da Mudança"
-        description="Como os recursos e as atividades das Escolas Ubuntu se ligam às mudanças nas pessoas. Passa o rato ou toca num elemento para seguir a cadeia."
-        actions={
-        <div role="group" aria-label={tx("Público", "Audience")} className="flex gap-1 rounded-lg bg-muted p-1">
-          {(
-            [
-              ["educadores", "Educadores/as"],
-              ["estudantes", tx("Estudantes", "Students")],
-            ] as [Publico, string][]
-          ).map(([p, label]) => (
-            <Button
-              key={p}
-              type="button"
-              variant="ghost"
-              aria-pressed={publico === p}
-              onClick={() => mudarPublico(p)}
-              className={cn(
-                "min-h-10 rounded-md px-4 text-sm font-medium transition-colors duration-200",
-                publico === p ? "bg-card text-secondary shadow-sm hover:bg-card hover:text-secondary" : "text-muted-foreground hover:text-secondary",
-              )}
-            >
-              {label}
-            </Button>
-          ))}
+      <div className="relative">
+        <PageHeader
+          eyebrow="Cultura Ubuntu"
+          title={
+            <span className="inline-flex flex-wrap items-center gap-3">
+              Teoria da Mudança
+              <button
+                type="button"
+                onMouseEnter={() => setGuia(true)}
+                onFocus={() => setGuia(true)}
+                onClick={() => setGuia((g) => !g)}
+                aria-expanded={guia}
+                aria-controls="tdm-guia"
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border bg-card px-3 text-[13px] font-semibold text-secondary hover:border-primary/40"
+              >
+                <CircleHelp className="h-4 w-4 text-primary" />
+                Como ler
+              </button>
+            </span>
+          }
+          actions={
+            <div className="flex flex-wrap items-center gap-4">
+              <button
+                type="button"
+                onClick={alternarTudo}
+                className="inline-flex min-h-9 items-center gap-1.5 text-[13px] font-semibold text-secondary hover:text-primary"
+              >
+                {algumAberto ? <FoldVertical className="h-4 w-4" /> : <UnfoldVertical className="h-4 w-4" />}
+                {algumAberto ? "Recolher grupos" : "Abrir grupos"}
+              </button>
+              <div role="group" aria-label="Público" className="flex gap-1 rounded-xl bg-muted p-1">
+                {(
+                  [
+                    ["educadores", "Educadores/as"],
+                    ["estudantes", "Estudantes"],
+                  ] as [Publico, string][]
+                ).map(([p, label]) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={publico === p}
+                    onClick={() => mudarPublico(p)}
+                    className={cn(
+                      "min-h-9 rounded-lg px-4 text-[13.5px] font-semibold transition-colors",
+                      publico === p ? "bg-card text-secondary shadow-sm" : "text-muted-foreground hover:text-secondary",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          }
+        />
+        {guia && <GuiaLeitura onClose={() => setGuia(false)} />}
+      </div>
+
+      {/* Faixa das fases */}
+      <nav aria-label="Fases da Teoria da Mudança" className="min-w-0 overflow-x-auto">
+        <div className="grid min-w-[880px] grid-cols-6">
+          {ORDEM_NIVEIS.map((n, i) => {
+            const v = VISUAL_NIVEL[n];
+            const on = aberto[n];
+            return (
+              <button
+                key={n}
+                type="button"
+                aria-expanded={on}
+                onClick={() => alternarFase(n)}
+                className="-mr-2 flex min-h-16 items-center gap-2.5 text-left transition-[filter,background-color,color] duration-200 hover:brightness-105"
+                style={{
+                  clipPath: seta(i === 0),
+                  paddingLeft: i === 0 ? 18 : 30,
+                  paddingRight: i === ORDEM_NIVEIS.length - 1 ? 26 : 30,
+                  background: on ? v.bg : "#E2E8F0",
+                  color: on ? v.fg : "#64748B",
+                }}
+              >
+                <span className="text-2xl font-extrabold leading-none opacity-50">{v.num}</span>
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-[12.5px] font-bold tracking-[0.08em]">{v.label}</span>
+                  <span className="text-xs font-medium opacity-85">{on ? `${tdm[n].length} elementos` : "recolhida"}</span>
+                </span>
+                {on ? <ChevronUp className="ml-auto h-4 w-4 shrink-0" /> : <ChevronDown className="ml-auto h-4 w-4 shrink-0" />}
+              </button>
+            );
+          })}
         </div>
-        }
-      />
+      </nav>
 
       {/* Barra de leitura */}
-      <section aria-live="polite" className="mt-8 flex min-h-[150px] flex-col justify-center border-y border-border py-6">
-        {sel ? (
-          <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
-            <div className="min-w-0 flex-[1_1_560px]">
-              <span className="text-label">
-                {NIVEL_INFO[PREFIXO_NIVEL[sel.charAt(0) as Prefixo]].label}
+      <section aria-live="polite" className="flex min-h-16 flex-col justify-center border-b pb-4">
+        {sel && cadeiaSel ? (
+          <div className="flex flex-wrap items-end gap-x-10 gap-y-2">
+            <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-1">
+              <span
+                className="text-[11.5px] font-bold tracking-[0.1em]"
+                style={{ color: VISUAL_NIVEL[PREFIXO_NIVEL[sel.charAt(0) as Prefixo]].texto }}
+              >
+                {VISUAL_NIVEL[PREFIXO_NIVEL[sel.charAt(0) as Prefixo]].label}
                 {dimensaoDe(publico, sel) && ` · ${dimensaoDe(publico, sel)}`}
               </span>
-              <p className="mt-1.5 whitespace-pre-line text-lg font-medium leading-snug text-secondary sm:text-xl">
+              <p className="whitespace-pre-line text-[17px] font-medium leading-snug text-secondary">
                 <TextoTdm texto={textoDe(publico, sel, true)} />
               </p>
             </div>
-            <div className="flex flex-[1_1_360px] flex-wrap items-center gap-x-5 gap-y-2">
-              {cadeiaSel &&
-                resumoLigacoes(publico, cadeiaSel, sel).map((r) => (
-                  <span key={r.nivel} className="inline-flex items-center gap-2 text-sm text-foreground">
-                    <Ponto nivel={r.nivel} className="mt-0" />
-                    {r.texto}
-                  </span>
-                ))}
-              <Button type="button" variant="link" onClick={limpar}>
-                {tx("Limpar", "Clear")}
-              </Button>
-            </div>
-          </div>
-        ) : guia ? (
-          <div className="flex flex-wrap items-end gap-x-12 gap-y-4">
-            <div className="min-w-0 flex-[1_1_560px]">
-              <span className="text-label">
-                {ORDEM_NIVEIS.indexOf(guia) + 1} {tx("de", "of")} 6 · {NIVEL_INFO[guia].label}
-              </span>
-              <p className="mt-1.5 text-lg font-semibold leading-snug text-secondary sm:text-xl">{NIVEL_INFO[guia].conector}</p>
-              <p className="mt-1 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">{NIVEL_INFO[guia].oque}</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Button
+            <div className="flex flex-[1_1_360px] flex-wrap items-center gap-x-4 gap-y-1">
+              {resumoLigacoes(publico, cadeiaSel, sel).map((r) => (
+                <span key={r.nivel} className="inline-flex items-center gap-1.5 text-[13px] text-secondary">
+                  <Ponto nivel={r.nivel} className="mt-0" />
+                  {r.texto}
+                </span>
+              ))}
+              <button
                 type="button"
-                variant="outline"
-                disabled={guia === ORDEM_NIVEIS[0]}
-                onClick={() => setGuia(ORDEM_NIVEIS[ORDEM_NIVEIS.indexOf(guia) - 1])}
-              >
-                ← {tx("Anterior", "Previous")}
-              </Button>
-              <Button
-                type="button"
-                variant="default"
-                disabled={guia === ORDEM_NIVEIS[ORDEM_NIVEIS.length - 1]}
-                onClick={() => setGuia(ORDEM_NIVEIS[ORDEM_NIVEIS.indexOf(guia) + 1])}
-              >
-                {tx("Seguinte", "Next")} →
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
                 onClick={limpar}
-                aria-label={tx("Fechar leitura guiada", "Close guided reading")}
+                className="min-h-8 text-[13px] font-semibold text-primary underline underline-offset-[3px]"
               >
-                <X className="h-4 w-4" />
-              </Button>
+                Limpar
+              </button>
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-baseline gap-x-12 gap-y-3">
-            <p className="flex-[1_1_480px] text-lg font-semibold leading-snug text-secondary sm:text-xl">
-              {tx("Passa o rato para ler a cadeia. Toca para fixar.", "Hover to read the chain. Click to pin it.")}
-            </p>
-            <p className="flex-[1_1_420px] text-[15px] leading-relaxed text-muted-foreground">
-              {tx(
-                "Lê-se de cima para baixo e da esquerda para a direita. Toca no título de um nível para uma leitura guiada.",
-                "Read from top to bottom and left to right. Click a level's title for a guided reading.",
-              )}
-            </p>
-          </div>
+          <p className="text-[15px] text-muted-foreground">Passa o rato sobre um elemento para ler a cadeia. Toca para o fixar.</p>
         )}
       </section>
 
-      {/* Topo: inputs e hipóteses */}
-      <section className="mt-6 flex flex-col gap-5">
-        {(["inputs", "hipoteses"] as const).map((nivel) => (
-          <div key={nivel} className="flex flex-wrap items-start gap-x-8 gap-y-3">
-            <CabecalhoNivel
-              nivel={nivel}
-              label={NIVEL_INFO[nivel].label}
-              total={tdm[nivel].length}
-              pergunta={NIVEL_INFO[nivel].pergunta}
-              foco={guia === nivel}
-              apagado={!!guia && guia !== nivel}
-              onClick={() => alternarGuia(nivel)}
-              className="w-[220px] shrink-0"
-            />
-            <div
-              className={cn(
-                "grid min-w-0 flex-[999_1_640px] gap-x-4 gap-y-1.5",
-                nivel === "inputs"
-                  ? "grid-cols-[repeat(auto-fill,minmax(min(210px,100%),1fr))]"
-                  : "grid-cols-[repeat(auto-fill,minmax(min(280px,100%),1fr))]",
+      {/* Inputs e hipóteses */}
+      <section className="flex flex-col gap-1">
+        {(["inputs", "hipoteses"] as const).map((n) => {
+          const v = VISUAL_NIVEL[n];
+          const on = aberto[n];
+          const ligado = !!cadeia && !on && cadeia.has(n === "inputs" ? "n:0" : "h:0");
+          return (
+            <div key={n} className="flex flex-col">
+              <button
+                type="button"
+                aria-expanded={on}
+                onClick={() => alternarFase(n)}
+                className="flex w-full items-center gap-3 px-0.5 py-2 text-left text-secondary hover:text-primary"
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{
+                    ...(n === "hipoteses" ? { border: `2px dashed ${v.linha}` } : { background: v.bg }),
+                    ...(ligado ? { boxShadow: `0 0 0 3px ${v.tint}` } : {}),
+                  }}
+                />
+                <span className="shrink-0 text-[12.5px] font-bold tracking-[0.08em]">{v.label}</span>
+                <span className="shrink-0 text-[12.5px] text-muted-foreground">{tdm[n].length}</span>
+                <span className="min-w-0 flex-1 truncate text-[12.5px] text-slate-400">
+                  {on ? "" : tdm[n].map((x) => tituloCurto(x)).join(" · ")}
+                </span>
+                {on ? <ChevronUp className="h-4 w-4 shrink-0" /> : <ChevronDown className="h-4 w-4 shrink-0" />}
+              </button>
+              {on && (
+                <div
+                  className={cn(
+                    "grid gap-x-3 gap-y-0.5 pb-2.5 pl-3.5",
+                    n === "inputs"
+                      ? "grid-cols-[repeat(auto-fill,minmax(min(220px,100%),1fr))]"
+                      : "grid-cols-[repeat(auto-fill,minmax(min(260px,100%),1fr))]",
+                  )}
+                >
+                  {tdm[n].map((e, i) => item(n, e, i))}
+                </div>
               )}
-            >
-              {tdm[nivel].map((e, i) => item(nivel, e, i))}
             </div>
-          </div>
-        ))}
-        <div className="flex items-center gap-3 pl-1 text-sm text-muted-foreground">
-          <ArrowDown className="h-5 w-5 text-foreground" />
-          {guia === "inputs" || guia === "hipoteses"
-            ? tx("Sustentam todas as atividades abaixo.", "They sustain every activity below.")
-            : tx("…então realizamos estas atividades.", "…then we carry out these activities.")}
-        </div>
+          );
+        })}
       </section>
 
       {/* Mapa */}
-      <section className="mt-4 overflow-x-auto pb-2">
+      <section className="min-w-0 overflow-x-auto pb-1">
         <div ref={mapaRef} className="relative min-w-[1100px]">
           <svg aria-hidden="true" className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
             {linhas}
           </svg>
-          <div className="relative grid grid-cols-[0.95fr_0.75fr_1.3fr_1.25fr] gap-x-[72px]">
-            {/* esferas */}
-            {[
-              { label: tx("Esfera de controlo · o que depende do programa", "Sphere of control · what the programme controls"), span: "col-span-2" },
-              { label: tx("Esfera de influência", "Sphere of influence"), span: "" },
-              { label: tx("Esfera de interesse", "Sphere of interest"), span: "" },
-            ].map((e) => (
-              <div key={e.label} className={cn("flex items-center gap-3 pb-3.5", e.span)}>
-                <span className="whitespace-nowrap text-xs font-medium text-muted-foreground">{e.label}</span>
-                <span aria-hidden="true" className="h-px flex-1 bg-border" />
-              </div>
-            ))}
-            {/* cabeçalhos */}
-            {colunas.map(({ nivel }) => (
-              <CabecalhoNivel
-                key={nivel}
-                nivel={nivel}
-                label={NIVEL_INFO[nivel].label}
-                total={tdm[nivel].length}
-                pergunta={NIVEL_INFO[nivel].pergunta}
-                foco={guia === nivel}
-                apagado={!!guia && guia !== nivel}
-                onClick={() => alternarGuia(nivel)}
-                className="mb-2"
-              />
-            ))}
-            {/* corpos */}
-            {colunas.map(({ nivel }) => (
-              <div key={nivel} className={cn("flex flex-col gap-2", (nivel === "atividades" || nivel === "outputs") && "pt-6")}>
-                {nivel === "outcomes" || nivel === "impactos" ? (
-                  <>
-                    <span className="px-2.5 text-xs text-muted-foreground">{tdm.sujeito}…</span>
-                    {(nivel === "outcomes" ? DIMENSOES_OUTCOMES.map((d) => d.id) : DIMENSOES_IMPACTOS).map((d) => {
-                      const Icone = ICONE_DIMENSAO[d];
-                      const lista = tdm[nivel].filter((e) => e.dimensao === d);
-                      return (
-                        <div key={d} className="flex flex-col gap-2">
-                          <span className="flex items-center gap-1.5 px-2.5 pt-4 text-[11px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
-                            <Icone className="h-3.5 w-3.5" />
-                            {labelDimensao(tdm, nivel, d)}
-                          </span>
-                          {lista.map((e, i) => item(nivel, e, i))}
-                        </div>
-                      );
-                    })}
-                  </>
-                ) : (
-                  tdm[nivel].map((e, i) => item(nivel, e, i))
-                )}
-              </div>
-            ))}
+          <div className="relative grid items-start gap-x-16" style={{ gridTemplateColumns: cols }}>
+            {COLUNAS.map(({ nivel }) => {
+              const v = VISUAL_NIVEL[nivel];
+              if (!aberto[nivel]) {
+                return (
+                  <button
+                    key={nivel}
+                    type="button"
+                    onClick={() => alternarFase(nivel)}
+                    aria-label={`Abrir ${v.label}`}
+                    className="flex h-full min-h-[360px] w-full flex-col items-center gap-3 self-stretch rounded-b-[10px] bg-secondary/[0.035] py-3.5 text-secondary hover:text-primary"
+                    style={{ borderTop: `3px solid ${v.bg}` }}
+                  >
+                    <span data-k={`col:${nivel}`} className="h-2.5 w-2.5 rounded-full" style={{ background: v.bg }} />
+                    <span className="rotate-180 text-[12.5px] font-bold tracking-[0.12em] [writing-mode:vertical-rl]">{v.label}</span>
+                    <span className="text-xs text-muted-foreground">{tdm[nivel].length}</span>
+                  </button>
+                );
+              }
+              return (
+                <div key={nivel} className="flex min-w-0 flex-col gap-0.5">
+                  <button
+                    type="button"
+                    onClick={() => alternarFase(nivel)}
+                    aria-expanded
+                    className="mb-0.5 flex w-full items-baseline gap-2 px-2 pb-3 pt-2.5 text-left text-secondary hover:text-primary"
+                    style={{ borderTop: `3px solid ${v.bg}` }}
+                  >
+                    <span className="text-[12.5px] font-bold tracking-[0.08em]">{v.label}</span>
+                    <span className="text-xs text-muted-foreground">{tdm[nivel].length}</span>
+                    <ChevronLeft className="ml-auto h-4 w-4 self-center" />
+                  </button>
+                  {nivel === "outcomes" || nivel === "impactos"
+                    ? DIMS[nivel].map((d) => {
+                        const gk = `${nivel}:${d}`;
+                        const abertoG = !fechado[gk];
+                        const lista = tdm[nivel].filter((e) => e.dimensao === d);
+                        const ligados = cadeia ? lista.filter((e) => cadeia.has(`${nivel === "outcomes" ? "c" : "i"}:${e.id}`)).length : 0;
+                        const realce = !abertoG && ligados > 0;
+                        return (
+                          <div key={d} className="flex flex-col gap-0.5">
+                            <button
+                              type="button"
+                              data-k={`g:${gk}`}
+                              aria-expanded={abertoG}
+                              onClick={() => alternarGrupo(gk)}
+                              className={cn(
+                                "flex w-full items-center gap-2 px-2 pb-1 pt-3.5 text-left text-[11px] font-semibold uppercase tracking-[0.05em] hover:text-primary",
+                                abertoG ? "text-muted-foreground" : "text-secondary",
+                                cadeia && !realce && !abertoG && "opacity-40",
+                              )}
+                            >
+                              <span className="min-w-0 flex-1">{labelDimensao(tdm, nivel, d).replace("DIMENSÃO ", "")}</span>
+                              <span
+                                className={cn("shrink-0 text-[11px] font-bold", realce ? "rounded-full px-2 py-px" : "text-slate-400")}
+                                style={realce ? { background: v.bg, color: v.fg } : undefined}
+                              >
+                                {realce ? `${ligados} de ${lista.length}` : lista.length}
+                              </span>
+                              {abertoG ? <ChevronUp className="h-3.5 w-3.5 shrink-0" /> : <ChevronDown className="h-3.5 w-3.5 shrink-0" />}
+                            </button>
+                            {abertoG && lista.map((e, i) => item(nivel, e, i))}
+                          </div>
+                        );
+                      })
+                    : tdm[nivel].map((e, i) => item(nivel, e, i))}
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      <p className="mt-10 max-w-4xl text-[13px] leading-relaxed text-muted-foreground">
-        {tx(
-          "As setas da Teoria da Mudança ligam níveis inteiros. As linhas entre elementos são uma proposta de leitura, a validar pela equipa do IPAV. O tracejado assinala as hipóteses: condições externas ao programa.",
-          "The Theory of Change arrows connect whole levels. Lines between elements are a proposed reading, pending validation by the IPAV team. Dashes mark the hypotheses: conditions external to the programme.",
-        )}
-      </p>
+      <p className="text-xs text-slate-400">As linhas entre elementos são uma proposta de leitura, a validar pela equipa do IPAV.</p>
 
-      {/* Caixa: proposta de leitura */}
+      {/* Proposta de leitura */}
       {caixa && (
         <div
           role="tooltip"
-          className="surface-elevated pointer-events-none absolute z-30 flex flex-col gap-3 rounded-xl border border-border px-5 py-4"
+          className="pointer-events-none absolute z-30 flex flex-col gap-3 rounded-2xl border bg-card px-5 py-4 shadow-[0_12px_32px_rgb(25_59_105/0.16)]"
           style={{ left: caixa.x, top: caixa.y, width: caixa.largura }}
         >
-          <span className="text-label">{tx("Proposta de leitura", "Proposed reading")}</span>
+          <span className="text-[10.5px] font-bold tracking-[0.12em] text-muted-foreground">PROPOSTA DE LEITURA</span>
           {caixa.blocos.map((b, bi) => {
             const max = 4;
             const nivelBloco = b.chaves[0] ? PREFIXO_NIVEL[b.chaves[0].charAt(0) as Prefixo] : "atividades";
             return (
               <div
                 key={bi}
-                className={cn("flex flex-col gap-1.5", b.destaque && "-mx-3 rounded-lg px-3 py-2.5")}
-                style={b.destaque ? { background: cor(nivelBloco, 0.12) } : undefined}
+                className={cn("flex flex-col gap-1.5", b.destaque && "-mx-3 rounded-[10px] px-3 py-2.5")}
+                style={b.destaque ? { background: VISUAL_NIVEL[nivelBloco].tint } : undefined}
               >
-                <span className="text-xs font-medium text-muted-foreground">{b.label}</span>
+                <span className="text-xs font-semibold text-muted-foreground">{b.label}</span>
                 {b.chaves.slice(0, max).map((k) => (
                   <span
                     key={k}
-                    className={cn("flex items-start gap-2.5 leading-snug text-foreground", b.destaque ? "text-[15px] font-medium" : "text-[13px]")}
+                    className={cn("flex items-start gap-2.5 leading-snug text-secondary", b.destaque ? "text-[14.5px] font-semibold" : "text-[13px]")}
                   >
                     <Ponto nivel={PREFIXO_NIVEL[k.charAt(0) as Prefixo]} />
                     <TextoTdm texto={textoDe(publico, k)} className="min-w-0 flex-1" />
@@ -480,7 +515,7 @@ export function TeoriaDaMudancaPage() {
                 ))}
                 {b.chaves.length > max && (
                   <span className="pl-[18px] text-xs text-muted-foreground">
-                    + {b.chaves.length - max} {b.chaves.length - max === 1 ? tx("outro", "more") : tx("outros", "more")}
+                    + {b.chaves.length - max} {b.chaves.length - max === 1 ? "outro" : "outros"}
                   </span>
                 )}
               </div>
