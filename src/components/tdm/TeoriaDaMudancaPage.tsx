@@ -220,7 +220,8 @@ export function TeoriaDaMudancaPage() {
   }, [grafo, pos, cadeia, guia]);
 
   /* ---------- caixa de leitura (rato, ou toque) ---------- */
-  const alvoCaixa = hover ?? (caixaPorToque ? sel : null);
+  const candidato = hover ?? (caixaPorToque ? sel : null);
+  const alvoCaixa = candidato && !/^[nh]:/.test(candidato) ? candidato : null;
   const caixa = useMemo(() => {
     if (!alvoCaixa) return null;
     const P = pos.raiz[alvoCaixa];
